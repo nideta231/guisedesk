@@ -83,3 +83,16 @@ describe('redirectAllowed (main-frame will-redirect)', () => {
     expect(redirectAllowed('file:///etc/passwd', wa)).toEqual({ allow: false })
   })
 })
+
+describe('sign-in pages (Continue with Google)', () => {
+  const reddit = acc('custom', { name: 'Reddit', url: 'https://www.reddit.com/', hosts: ['www.reddit.com'] })
+  it('load in the account, not the browser', () => {
+    expect(route('https://accounts.google.com/o/oauth2/v2/auth?client_id=x', reddit).action).toBe('in-app')
+    expect(route('https://appleid.apple.com/auth/authorize', reddit).action).toBe('in-app')
+  })
+  it('look-alikes and plain http still go out', () => {
+    expect(route('https://accounts.google.com.evil.io/', reddit).action).toBe('external')
+    expect(route('http://accounts.google.com/', reddit).action).toBe('external')
+    expect(route('https://www.google.com/search?q=x', reddit).action).toBe('external')
+  })
+})

@@ -1,6 +1,7 @@
 // Link policy (D8): same-service hosts stay in-app, the rest goes to the default browser. No electron import.
 import type { Account } from './accounts'
 import { presetFor } from './presets'
+import { isSignIn } from './blocking'
 
 export type Decision = 'in-app' | 'external'
 export interface Route {
@@ -45,7 +46,8 @@ export function route(raw: string, account: Account, depth = 0): Route {
   if (WRAPPERS.has(host) && target) {
     return depth < 1 ? route(target, account, depth + 1) : { action: 'deny', url: raw }
   }
-  return { action: sameService(host, account) ? 'in-app' : 'external', url: raw }
+  // A sign-in page (Google, Apple, ...) loads in the account, so the login lands in its session (redirect flow).
+  return { action: sameService(host, account) || isSignIn(raw) ? 'in-app' : 'external', url: raw }
 }
 
 /** Where a link goes. Denied links (non-http(s), except mailto) report 'external' here; use route() to tell them apart. */

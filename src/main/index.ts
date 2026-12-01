@@ -13,7 +13,7 @@ import { presetFor, CHROME_UA } from './presets'
 import { redirectAllowed, route } from './links'
 import { candidatesFor, homesOf, pickTarget, siblingsFor } from './servicelinks'
 import { acceptPopupRequest, createPopups, openTarget } from './popups'
-import { blockedLine, isGesture, loadBlocking, popupBlocked, saveBlocking, type BlockingSettings } from './blocking'
+import { blockedLine, isGesture, isSignIn, loadBlocking, popupBlocked, saveBlocking, type BlockingSettings } from './blocking'
 import { createAdblock } from './adblock'
 import { buildInWorker, loadEngineBytes, PRELOAD_PATH } from './adengine'
 import { createBlockState, shieldMenuItems } from './blockstate'
@@ -245,8 +245,10 @@ function openPopup(a: Account, url: string): void {
   const go = hookNav(wc, a)
   trackGestures(wc, a.id, false)
   hookBlocking(wc.session)
+  hookSignInWindows(wc, a)
   wc.setWindowOpenHandler(({ url: u, disposition }) => {
     if (blockedPopup(wc, a.id, u, disposition)) return { action: 'deny' }
+    if (isSignIn(u)) return SIGN_IN_WINDOW
     const r = route(u, a)
     if (r.action === 'in-app') wc.loadURL(r.url)
     else go(u)
@@ -276,6 +278,32 @@ function openPopup(a: Account, url: string): void {
   void wc.loadURL(url)
 }
 
+/**
+ * Sign-in pop-up (Google, Apple, Microsoft, Facebook "Continue with ..."): a real child window, so the page keeps
+ * window.opener and gets the login result back. In the browser the result never reaches the service view.
+ */
+const SIGN_IN_WINDOW = { action: 'allow' as const, overrideBrowserWindowOptions: { width: 500, height: 680, autoHideMenuBar: true, backgroundColor: '#ffffff' } }
+function hookSignInWindows(wc: Electron.WebContents, a: Account): void {
+  wc.on('did-create-window', (w) => {
+    w.removeMenu()
+    const cw = w.webContents
+    cw.setUserAgent(presetFor(a.serviceId)?.userAgent ?? CHROME_UA)
+    // Links the sign-in page opens itself (help, privacy) go to the browser.
+    cw.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+      return { action: 'deny' }
+    })
+    cw.on('before-input-event', (e, input) => {
+      if (input.type === 'keyDown' && input.key === 'Escape') {
+        e.preventDefault()
+        w.close()
+      }
+    })
+    popups.add(a.id, w)
+    w.on('closed', () => popups.forget(w))
+  })
+}
+
 /** Where a window.open from a service view goes (D8, D37): popup, same view, the browser, or nowhere. */
 function openFromView(wc: Electron.WebContents, a: Account, url: string, disposition: string): void {
   const r = route(url, a)
@@ -290,8 +318,10 @@ function hookLinks(v: WebContentsView, a: Account): void {
   const wc = v.webContents
   hookNav(wc, a)
   trackGestures(wc, a.id, true)
+  hookSignInWindows(wc, a)
   wc.setWindowOpenHandler(({ url, disposition }) => {
     if (blockedPopup(wc, a.id, url, disposition)) return { action: 'deny' }
+    if (isSignIn(url)) return SIGN_IN_WINDOW
     openFromView(wc, a, url, disposition)
     return { action: 'deny' }
   })
