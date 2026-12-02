@@ -14,6 +14,7 @@ const install = (extra: Record<string, Fn> = {}) => {
     prefs: vi.fn(async () => ({ idleLock: 10, dnd: false, startOnLogin: false })),
     downloads: vi.fn(async () => ({ dir: '/dl', ask: false })),
     setIdle: vi.fn(async () => true),
+    setFocusReset: vi.fn(async () => true),
     changeLock: vi.fn(async () => ({ ok: true })),
     lock: vi.fn(),
     setDnd: vi.fn(async () => true),
@@ -39,6 +40,17 @@ describe('SettingsLock', () => {
     expect(row(w, 'Idle in GuiseDesk').find('.seg span.sel').text()).toBe('10 min')
     expect(row(w, 'GuiseDesk starts').text()).toContain('Always on')
     expect(row(w, 'Lock now').text()).toContain('CTRL + L')
+  })
+
+  it('Reset timer on focus is off by default and the switch goes to main', async () => {
+    const w = mount(SettingsLock)
+    await flushPromises()
+    const tg = row(w, 'Reset timer on focus').find('.tg')
+    expect(tg.classes()).not.toContain('on')
+    await tg.trigger('click')
+    await flushPromises()
+    expect(bridge.setFocusReset).toHaveBeenCalledWith(true)
+    expect(row(w, 'Reset timer on focus').find('.tg').classes()).toContain('on')
   })
 
   it('an idle choice goes to main and is marked', async () => {

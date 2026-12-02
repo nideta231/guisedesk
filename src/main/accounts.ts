@@ -273,6 +273,19 @@ export function saveSchedule(dir: string, s: LockSchedule): void {
   updateSettings(dir, { lockSchedule: s })
 }
 
+/** Reset the lock timer when the app window gets focus, in settings.json key lockFocusReset; off when missing. */
+export function loadFocusReset(dir: string): boolean {
+  try {
+    return JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).lockFocusReset === true
+  } catch {
+    return false
+  }
+}
+
+export function saveFocusReset(dir: string, on: boolean): void {
+  updateSettings(dir, { lockFocusReset: on })
+}
+
 export function saveIdleMinutes(dir: string, minutes: 5 | 10 | 30 | 'manual'): void {
   updateSettings(dir, { idleLock: minutes })
 }

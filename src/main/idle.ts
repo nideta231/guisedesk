@@ -27,8 +27,9 @@ export function describeIdleRule(minutes: IdleMinutes, schedule: LockSchedule | 
   return { rule: `Idle: ${fmt(minutes)} without use`, count: 'idle' }
 }
 
-export function createIdle(o: { now: () => number; minutes: IdleMinutes; onIdle: () => void; schedule?: LockSchedule }) {
+export function createIdle(o: { now: () => number; minutes: IdleMinutes; onIdle: () => void; schedule?: LockSchedule; focusReset?: boolean }) {
   let minutes = o.minutes
+  let focusReset = !!o.focusReset
   let schedule = o.schedule
   let last = o.now()
   let unlockedAt = o.now()
@@ -47,6 +48,15 @@ export function createIdle(o: { now: () => number; minutes: IdleMinutes; onIdle:
     /** A fresh unlock: both clocks restart. */
     unlocked(): void {
       last = unlockedAt = o.now()
+    },
+    /** The app window got focus: with the switch on, the period starts over (both clocks), like a fresh unlock. */
+    focused(): boolean {
+      if (!focusReset) return false
+      last = unlockedAt = o.now()
+      return true
+    },
+    setFocusReset(on: boolean): void {
+      focusReset = on
     },
     setMinutes(m: IdleMinutes): void {
       minutes = m

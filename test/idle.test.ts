@@ -10,6 +10,42 @@ import { wireTriggers } from '../src/main/triggers'
 
 const MIN = 60_000
 
+describe('reset on focus', () => {
+  it('off by default: focus does not restart the period', () => {
+    const clock = { t: 0 }
+    const onIdle = vi.fn()
+    const idle = createIdle({ now: () => clock.t, minutes: 5, onIdle })
+    clock.t += 4 * MIN
+    expect(idle.focused()).toBe(false)
+    clock.t += MIN
+    idle.check()
+    expect(onIdle).toHaveBeenCalledTimes(1)
+  })
+
+  it('on: focus restarts both the idle and the unlock count', () => {
+    const clock = { t: 0 }
+    const onIdle = vi.fn()
+    const sched = { on: true, days: [0, 1, 2, 3, 4, 5, 6], start: '00:00', end: '23:59', workMinutes: 5, offMinutes: 5, count: 'unlock' as const }
+    const idle = createIdle({ now: () => clock.t, minutes: 5, onIdle, focusReset: true, schedule: sched })
+    clock.t += 4 * MIN
+    expect(idle.focused()).toBe(true)
+    clock.t += 4 * MIN
+    idle.check()
+    expect(onIdle).not.toHaveBeenCalled()
+    expect(idle.remainingMs()).toBe(MIN)
+    idle.setFocusReset(false)
+    expect(idle.focused()).toBe(false)
+  })
+
+  it('the setting is read from settings.json, off when missing', async () => {
+    const { loadFocusReset, saveFocusReset } = await import('../src/main/accounts')
+    const dir = mkdtempSync(join(tmpdir(), 'gd-focus-'))
+    expect(loadFocusReset(dir)).toBe(false)
+    saveFocusReset(dir, true)
+    expect(loadFocusReset(dir)).toBe(true)
+  })
+})
+
 describe('idle rule', () => {
   it('locks once the chosen minutes pass with no input, not before (fake clock)', () => {
     const clock = { t: 1_000_000 }

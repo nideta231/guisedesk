@@ -35,6 +35,7 @@ function setNum(key: 'workMinutes' | 'offMinutes', e: Event, mult: number) {
   if (n >= 1) void saveSched({ [key]: n })
 }
 const idle = ref<Idle>(10)
+const focusReset = ref(false)
 // The change form: open with the kind the new secret will have (Change keeps it, the other segment switches it).
 const changing = ref<Kind | undefined>()
 const current = ref('')
@@ -46,7 +47,9 @@ const busy = ref(false)
 async function load() {
   const info = await window.guisedesk.lockState()
   if (info.kind) kind.value = info.kind
-  idle.value = (await window.guisedesk.prefs()).idleLock
+  const p = await window.guisedesk.prefs()
+  idle.value = p.idleLock
+  focusReset.value = !!p.lockFocusReset
   sched.value = (await window.guisedesk.schedule?.()) ?? null
 }
 onMounted(load)
@@ -60,6 +63,11 @@ const lockNow = () => window.guisedesk.lock()
 
 async function setIdle(v: Idle) {
   if (await window.guisedesk.setIdle(v)) idle.value = v
+}
+
+async function toggleFocusReset() {
+  const on = !focusReset.value
+  if (await window.guisedesk.setFocusReset(on)) focusReset.value = on
 }
 
 async function save() {
@@ -107,6 +115,10 @@ async function save() {
       <div class="sr">
         <span class="t"><b>Idle in GuiseDesk</b><span>{{ sched?.on ? 'Not used while the work-hours schedule is on.' : 'Manual = only when you lock it. Start and screen lock still lock.' }}</span></span>
         <div class="seg" :class="{ dim: sched?.on }"><span v-for="o in IDLE" :key="String(o.v)" :class="{ sel: idle === o.v }" @click="setIdle(o.v)">{{ o.label }}</span></div>
+      </div>
+      <div class="sr">
+        <span class="t"><b>Reset timer on focus</b><span>Switching back to GuiseDesk restarts the lock countdown.</span></span>
+        <button class="tg" :class="{ on: focusReset }" role="switch" :aria-checked="focusReset" aria-label="Reset timer on focus" @click="toggleFocusReset"></button>
       </div>
       <div class="sr"><span class="t"><b>The screen locks</b><span>Always on</span></span><span class="tg on dis"></span></div>
       <div class="sr"><span class="t"><b>GuiseDesk starts</b><span>Always on</span></span><span class="tg on dis"></span></div>

@@ -5,7 +5,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, nativeImage, powerMonitor, session, shell, WebContentsView } from 'electron'
 import { appRoot, dataDir, devUnlocked } from './paths'
-import { addAccount, IDLE_POLICIES, loadAccounts, loadDisabled, loadDnd, loadIdleMinutes, loadProxyAuth, loadQuietWorkHours, loadSchedule, loadSplit, saveProxyAuth, saveSchedule, saveSplit, saveQuietWorkHours, loadSelected, loadSidebarCollapsed, saveSidebarCollapsed, loadSidebarLayout, saveSidebarLayout, orderedAccounts, saveDnd, saveSelected, setAccountProxy, setIdlePolicy, reorderAccounts, setMuted, setBlurMedia, setBlurPart, setKeepDeleted, setExtensions, setServiceEnabled, setZoom, type Account, type SplitState } from './accounts'
+import { addAccount, IDLE_POLICIES, loadAccounts, loadDisabled, loadDnd, loadFocusReset, loadIdleMinutes, loadProxyAuth, loadQuietWorkHours, loadSchedule, loadSplit, saveProxyAuth, saveSchedule, saveSplit, saveQuietWorkHours, loadSelected, loadSidebarCollapsed, saveSidebarCollapsed, loadSidebarLayout, saveSidebarLayout, orderedAccounts, saveDnd, saveFocusReset, saveSelected, setAccountProxy, setIdlePolicy, reorderAccounts, setMuted, setBlurMedia, setBlurPart, setKeepDeleted, setExtensions, setServiceEnabled, setZoom, type Account, type SplitState } from './accounts'
 import { logOut, removeAccount } from './accountops'
 import { overlay } from './composite'
 import { cacheFavicon, readIcon, type Fetcher } from './favicon'
@@ -1071,7 +1071,7 @@ function createWindow(): BrowserWindow {
   ipcMain.on('lock:lock', (e) => fromApp(e) && lock.lock())
   // Idle (D15): the app window and service views report mouse input through the preload; keys come from before-input-event.
   // The setting is read at start; Settings changes it through applyIdle (setMinutes).
-  const triggers = wireTriggers({ lock, power: powerMonitor, now: Date.now, minutes: loadIdleMinutes(dir), schedule: loadSchedule(dir) })
+  const triggers = wireTriggers({ lock, power: powerMonitor, now: Date.now, minutes: loadIdleMinutes(dir), schedule: loadSchedule(dir), focusReset: loadFocusReset(dir) })
   touchIdle = triggers.touch
   // Lock countdown (D57): the top bar shows the time left under the current rule, and the chip opens a native menu.
   const lockCountdown = (): { ms: number; rule: string } | null => {
@@ -1090,6 +1090,10 @@ function createWindow(): BrowserWindow {
     pushCountdown()
   }
   let warnedDeadline = 0
+  // Switching back to GuiseDesk from another app restarts the lock period when Settings > Lock has it on.
+  win.on('focus', () => {
+    if (isUnlocked() && triggers.focused()) pushCountdown()
+  })
   const warnOneMinute = () => {
     if (!Notification.isSupported()) return
     const n = new Notification({ title: 'GuiseDesk locks in 1 minute', body: 'Click to add 15 minutes.' })
@@ -1330,7 +1334,7 @@ function createWindow(): BrowserWindow {
   const autostartOpts = () => ({ env: process.env, home: homedir(), appPath: appRoot(app.getAppPath(), existsSync) })
   gipc.handle('prefs:get', (e: { sender: { id: number } }) =>
     fromApp(e)
-      ? { idleLock: loadIdleMinutes(dir), dnd, quietWorkHours: quietWork, startOnLogin: isAutostart(autostartOpts()) }
+      ? { idleLock: loadIdleMinutes(dir), lockFocusReset: loadFocusReset(dir), dnd, quietWorkHours: quietWork, startOnLogin: isAutostart(autostartOpts()) }
       : undefined
   )
   // Lock schedule (D51): saved, then handed to the running timer.
@@ -1362,6 +1366,13 @@ function createWindow(): BrowserWindow {
         }
       }
     ]).popup({ window: win })
+  })
+  gipc.handle('prefs:focus-reset', (e: { sender: { id: number } }, on: unknown) => {
+    if (!fromApp(e)) return false
+    saveFocusReset(dir, !!on)
+    triggers.setFocusReset(!!on)
+    appendEvent(dir, `lock timer reset on focus ${on ? 'on' : 'off'}`)
+    return true
   })
   gipc.handle('prefs:idle', (e: { sender: { id: number } }, v: unknown) => fromApp(e) && applyIdle(dir, v, triggers))
   gipc.handle('prefs:dnd', (e: { sender: { id: number } }, on: unknown) => {

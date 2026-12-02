@@ -119,6 +119,7 @@ if (service) {
   lock: () => ipcRenderer.send('lock:lock'),
   prefs: () => ipcRenderer.invoke('prefs:get'),
   setIdle: (minutes: unknown) => ipcRenderer.invoke('prefs:idle', minutes),
+  setFocusReset: (on: boolean) => ipcRenderer.invoke('prefs:focus-reset', on),
   schedule: () => ipcRenderer.invoke('prefs:schedule-get'),
   setSchedule: (s: unknown) => ipcRenderer.invoke('prefs:schedule', s),
   lockCountdown: () => ipcRenderer.invoke('lock:countdown'),

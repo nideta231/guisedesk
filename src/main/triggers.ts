@@ -14,8 +14,9 @@ export function wireTriggers(o: {
   now: () => number
   minutes: IdleMinutes
   schedule?: LockSchedule
+  focusReset?: boolean
 }) {
-  const idle = createIdle({ now: o.now, minutes: o.minutes, schedule: o.schedule, onIdle: () => o.lock.lock() })
+  const idle = createIdle({ now: o.now, minutes: o.minutes, schedule: o.schedule, focusReset: o.focusReset, onIdle: () => o.lock.lock() })
   o.power.on('lock-screen', () => o.lock.lock())
   // A fresh unlock starts a fresh idle period.
   o.lock.onChange((s) => s === 'unlocked' && idle.unlocked())

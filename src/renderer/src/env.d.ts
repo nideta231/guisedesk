@@ -135,8 +135,10 @@ interface Window {
     /** Lock schedule (D51): work-hours and off-hours lock limits. setSchedule returns the saved (normalized) value. */
     schedule(): Promise<LockScheduleRow>
     setSchedule(s: LockScheduleRow): Promise<LockScheduleRow>
-    prefs(): Promise<{ idleLock: 5 | 10 | 30 | 'manual'; dnd: boolean; quietWorkHours: boolean; startOnLogin: boolean }>
+    prefs(): Promise<{ idleLock: 5 | 10 | 30 | 'manual'; lockFocusReset?: boolean; dnd: boolean; quietWorkHours: boolean; startOnLogin: boolean }>
     setIdle(minutes: 5 | 10 | 30 | 'manual'): Promise<boolean>
+    /** Restart the lock period whenever the app window gets focus (off by default). */
+    setFocusReset(on: boolean): Promise<boolean>
     /** The lock countdown (D57): time left under the active rule, or null when only manual locking applies. */
     lockCountdown(): Promise<{ ms: number; rule: string } | null>
     onLockCountdown(cb: (c: { ms: number; rule: string } | null) => void): void
